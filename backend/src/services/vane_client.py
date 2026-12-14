@@ -1,5 +1,7 @@
 """
-Perplexica API client for fact-checking research using open-source AI search.
+Vane API client for fact-checking research using open-source AI search.
+
+Vane was formerly called Vane: https://github.com/ItzCrazyKns/Vane
 """
 
 import logging
@@ -8,8 +10,8 @@ import httpx
 
 from src.core.config import Settings
 from src.core.exceptions import (
-    PerplexicaConnectionError,
-    PerplexicaAPIError,
+    VaneConnectionError,
+    VaneAPIError,
     TimeoutError,
     ProcessingError,
 )
@@ -17,14 +19,14 @@ from src.core.exceptions import (
 logger = logging.getLogger(__name__)
 
 
-class PerplexicaClient:
-    """Async client for Perplexica API (open-source AI search engine)."""
+class VaneClient:
+    """Async client for Vane API (open-source AI search engine)."""
 
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.endpoint = settings.perplexica_endpoint
-        self.focus_mode = settings.perplexica_focus_mode
-        self.optimization_mode = settings.perplexica_optimization_mode
+        self.endpoint = settings.vane_endpoint.rstrip("/")
+        self.sources = settings.vane_sources
+        self.optimization_mode = settings.vane_optimization_mode
         self.timeout = settings.request_timeout
 
         # Initialize async HTTP client
@@ -40,39 +42,39 @@ class PerplexicaClient:
 
     async def _fetch_providers(self) -> Dict[str, Any]:
         """
-        Fetch available providers from Perplexica API.
+        Fetch available providers from Vane API.
 
         Returns:
             Dictionary containing providers information
 
         Raises:
-            PerplexicaConnectionError: When connection to Perplexica fails
-            PerplexicaAPIError: When API returns an error
+            VaneConnectionError: When connection to Vane fails
+            VaneAPIError: When API returns an error
         """
         try:
             url = f"{self.endpoint}/api/providers"
-            logger.info(f"Fetching providers from Perplexica: {url}")
+            logger.info(f"Fetching providers from Vane: {url}")
 
             response = await self.client.get(url)
             response.raise_for_status()
 
             providers_data = response.json()
-            logger.info(f"Successfully fetched providers from Perplexica")
+            logger.info(f"Successfully fetched providers from Vane")
 
             return providers_data
 
         except httpx.ConnectError as e:
-            error_msg = f"Failed to connect to Perplexica at {self.endpoint}: {str(e)}"
+            error_msg = f"Failed to connect to Vane at {self.endpoint}: {str(e)}"
             logger.error(error_msg)
-            raise PerplexicaConnectionError(error_msg)
+            raise VaneConnectionError(error_msg)
         except httpx.TimeoutException as e:
-            error_msg = f"Perplexica request timed out after {self.timeout}s"
+            error_msg = f"Vane request timed out after {self.timeout}s"
             logger.error(error_msg)
             raise TimeoutError(error_msg, timeout_seconds=self.timeout)
         except httpx.HTTPStatusError as e:
-            error_msg = f"Perplexica API error: {e.response.status_code} - {e.response.text}"
+            error_msg = f"Vane API error: {e.response.status_code} - {e.response.text}"
             logger.error(error_msg)
-            raise PerplexicaAPIError(error_msg, status_code=e.response.status_code)
+            raise VaneAPIError(error_msg, status_code=e.response.status_code)
         except Exception as e:
             error_msg = f"Unexpected error fetching providers: {str(e)}"
             logger.error(error_msg)
@@ -90,7 +92,7 @@ class PerplexicaClient:
         providers = providers_data.get("providers", [])
 
         if not providers:
-            raise PerplexicaAPIError("No providers available from Perplexica")
+            raise VaneAPIError("No providers available from Vane")
 
         # Find a provider with chat models
         # Prefer general-purpose models over specialized ones (guards, whisper, etc.)
@@ -129,7 +131,7 @@ class PerplexicaClient:
             break
 
         if not chat_provider:
-            raise PerplexicaAPIError("No chat models available from any Perplexica provider")
+            raise VaneAPIError("No chat models available from any Vane provider")
 
         # Find a provider with embedding models (prefer same provider as chat if possible)
         embedding_provider = None
@@ -149,7 +151,7 @@ class PerplexicaClient:
                     break
 
         if not embedding_provider:
-            raise PerplexicaAPIError("No embedding models available from any Perplexica provider")
+            raise VaneAPIError("No embedding models available from any Vane provider")
 
         # Set the embedding model
         embedding_models = embedding_provider.get("embeddingModels", [])
@@ -162,7 +164,7 @@ class PerplexicaClient:
         self._provider_id = chat_provider["id"]
 
         logger.info(
-            f"Initialized Perplexica providers - "
+            f"Initialized Vane providers - "
             f"Chat: {chat_provider_name} ({self._chat_model_key}), "
             f"Embedding: {embedding_provider_name} ({self._embedding_model_key})"
         )
@@ -176,11 +178,11 @@ class PerplexicaClient:
         custom_prompt: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        Research a claim using Perplexica API.
+        Research a claim using Vane API.
 
         Args:
             text: The claim or article to research
-            model: Optional model override (not used for Perplexica, kept for interface compatibility)
+            model: Optional model override (not used for Vane, kept for interface compatibility)
             custom_prompt: Optional custom system instructions
 
         Returns:
@@ -193,8 +195,8 @@ class PerplexicaClient:
             }
 
         Raises:
-            PerplexicaConnectionError: When connection fails
-            PerplexicaAPIError: When API returns an error
+            VaneConnectionError: When connection fails
+            VaneAPIError: When API returns an error
             ProcessingError: When content is empty or processing fails
         """
         if not text or not text.strip():
@@ -205,7 +207,7 @@ class PerplexicaClient:
 
         try:
             url = f"{self.endpoint}/api/search"
-            logger.info(f"Sending research request to Perplexica: {url}")
+            logger.info(f"Sending research request to Vane: {url}")
 
             # Build request payload
             payload = {
@@ -218,7 +220,7 @@ class PerplexicaClient:
                     "key": self._embedding_model_key,
                 },
                 "optimizationMode": self.optimization_mode,
-                "focusMode": self.focus_mode,
+                "sources": self.sources,
                 "query": text,
                 "stream": False,
             }
@@ -227,14 +229,14 @@ class PerplexicaClient:
             if custom_prompt:
                 payload["systemInstructions"] = custom_prompt
 
-            logger.debug(f"Perplexica request payload: {payload}")
+            logger.debug(f"Vane request payload: {payload}")
 
             # Send request
             response = await self.client.post(url, json=payload)
             response.raise_for_status()
 
             result = response.json()
-            logger.debug(f"Perplexica response: {result}")
+            logger.debug(f"Vane response: {result}")
 
             # Parse response to match SonarClient format
             message = result.get("message", "")
@@ -248,40 +250,40 @@ class PerplexicaClient:
             ]
 
             logger.info(
-                f"Perplexica research completed. Found {len(citations)} citations"
+                f"Vane research completed. Found {len(citations)} citations"
             )
 
             return {
                 "content": message,
                 "citations": citations,
                 "model_used": self._chat_model_key,
-                "usage": {},  # Perplexica doesn't return token usage
+                "usage": {},  # Vane doesn't return token usage
             }
 
         except httpx.ConnectError as e:
-            error_msg = f"Failed to connect to Perplexica at {self.endpoint}: {str(e)}"
+            error_msg = f"Failed to connect to Vane at {self.endpoint}: {str(e)}"
             logger.error(error_msg)
-            raise PerplexicaConnectionError(error_msg)
+            raise VaneConnectionError(error_msg)
         except httpx.TimeoutException as e:
-            error_msg = f"Perplexica request timed out after {self.timeout}s"
+            error_msg = f"Vane request timed out after {self.timeout}s"
             logger.error(error_msg)
             raise TimeoutError(error_msg, timeout_seconds=self.timeout)
         except httpx.HTTPStatusError as e:
-            error_msg = f"Perplexica API error: {e.response.status_code} - {e.response.text}"
+            error_msg = f"Vane API error: {e.response.status_code} - {e.response.text}"
             logger.error(error_msg)
-            raise PerplexicaAPIError(error_msg, status_code=e.response.status_code)
+            raise VaneAPIError(error_msg, status_code=e.response.status_code)
         except KeyError as e:
-            error_msg = f"Unexpected response format from Perplexica: missing key {str(e)}"
+            error_msg = f"Unexpected response format from Vane: missing key {str(e)}"
             logger.error(error_msg)
             raise ProcessingError(error_msg)
         except Exception as e:
-            error_msg = f"Unexpected error during Perplexica research: {str(e)}"
+            error_msg = f"Unexpected error during Vane research: {str(e)}"
             logger.error(error_msg)
             raise ProcessingError(error_msg)
 
     async def health_check(self) -> Dict[str, Any]:
         """
-        Check if the Perplexica API is accessible.
+        Check if the Vane API is accessible.
 
         Returns:
             Dictionary with health status:
@@ -305,8 +307,8 @@ class PerplexicaClient:
                 "providers_count": len(providers),
             }
 
-        except (PerplexicaConnectionError, PerplexicaAPIError, TimeoutError) as e:
-            logger.warning(f"Perplexica health check failed: {str(e)}")
+        except (VaneConnectionError, VaneAPIError, TimeoutError) as e:
+            logger.warning(f"Vane health check failed: {str(e)}")
             return {
                 "status": "unhealthy",
                 "error": str(e),
@@ -314,7 +316,7 @@ class PerplexicaClient:
                 "endpoint": self.endpoint,
             }
         except Exception as e:
-            logger.error(f"Unexpected error during Perplexica health check: {str(e)}")
+            logger.error(f"Unexpected error during Vane health check: {str(e)}")
             return {
                 "status": "unhealthy",
                 "error": f"Unexpected error: {str(e)}",
@@ -324,7 +326,7 @@ class PerplexicaClient:
 
     def get_available_models(self) -> List[str]:
         """
-        Get list of available Perplexica models.
+        Get list of available Vane models.
 
         Returns:
             List of model names (empty if providers not yet cached)

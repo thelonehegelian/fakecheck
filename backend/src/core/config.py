@@ -3,9 +3,42 @@ Configuration management for FakeCheck API.
 """
 
 import os
-from typing import List, Optional, Union
-from pydantic import Field, validator, model_validator
-from pydantic_settings import BaseSettings
+from typing import Annotated, List, Optional, Union
+from pydantic import AliasChoices, Field, validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode
+
+VALID_VANE_SOURCES = ["web", "academic", "discussions"]
+VALID_VANE_OPTIMIZATION_MODES = ["speed", "balanced", "quality"]
+
+# Perplexica (Vane's former name) used a single focus mode. These map the old
+# PERPLEXICA_FOCUS_MODE values onto Vane's sources so existing deployments keep working.
+LEGACY_FOCUS_MODE_TO_VANE_SOURCE = {
+    "webSearch": "web",
+    "academicSearch": "academic",
+    "redditSearch": "discussions",
+    "writingAssistant": "web",
+    "wolframAlphaSearch": "web",
+    "youtubeSearch": "web",
+}
+
+
+def parse_vane_sources(value: Union[str, List[str]]) -> List[str]:
+    """Turn a comma-separated string, a list, or a legacy focus mode into Vane sources."""
+    raw_items = value.split(",") if isinstance(value, str) else value
+    items = [item.strip() for item in raw_items if item and item.strip()]
+    if not items:
+        raise ValueError(f"VANE_SOURCES must name at least one of {VALID_VANE_SOURCES}")
+
+    sources: List[str] = []
+    for item in items:
+        source = LEGACY_FOCUS_MODE_TO_VANE_SOURCE.get(item, item)
+        if source not in VALID_VANE_SOURCES:
+            raise ValueError(
+                f"Invalid Vane source '{item}'. Valid sources: {VALID_VANE_SOURCES}"
+            )
+        if source not in sources:
+            sources.append(source)
+    return sources
 
 
 class Settings(BaseSettings):
@@ -56,27 +89,32 @@ class Settings(BaseSettings):
         default="sonar-pro", description="Perplexity model to use", validation_alias="PERPLEXITY_MODEL"
     )
 
-    # Perplexica Configuration (open-source alternative to Perplexity)
-    perplexica_enabled: bool = Field(
-        default=True, description="Enable Perplexica for research", validation_alias="PERPLEXICA_ENABLED"
+    # Vane Configuration (open-source AI search engine, formerly Perplexica).
+    # PERPLEXICA_* names are still read so existing deployments keep working.
+    vane_enabled: bool = Field(
+        default=True,
+        description="Enable Vane for research",
+        validation_alias=AliasChoices("VANE_ENABLED", "PERPLEXICA_ENABLED"),
     )
-    perplexica_endpoint: str = Field(
-        default="http://localhost:3000", description="Perplexica API endpoint", validation_alias="PERPLEXICA_ENDPOINT"
+    vane_endpoint: str = Field(
+        default="http://localhost:3000",
+        description="Vane API endpoint",
+        validation_alias=AliasChoices("VANE_ENDPOINT", "PERPLEXICA_ENDPOINT"),
     )
-    perplexica_focus_mode: str = Field(
-        default="webSearch",
-        description="Perplexica focus mode (webSearch, academicSearch, writingAssistant, wolframAlphaSearch, youtubeSearch, redditSearch)",
-        validation_alias="PERPLEXICA_FOCUS_MODE"
+    vane_sources: Annotated[List[str], NoDecode] = Field(
+        default=["web"],
+        description=f"Vane search sources, comma-separated ({', '.join(VALID_VANE_SOURCES)})",
+        validation_alias=AliasChoices("VANE_SOURCES", "PERPLEXICA_FOCUS_MODE"),
     )
-    perplexica_optimization_mode: str = Field(
+    vane_optimization_mode: str = Field(
         default="balanced",
-        description="Perplexica optimization mode (speed or balanced)",
-        validation_alias="PERPLEXICA_OPTIMIZATION_MODE"
+        description=f"Vane optimization mode ({', '.join(VALID_VANE_OPTIMIZATION_MODES)})",
+        validation_alias=AliasChoices("VANE_OPTIMIZATION_MODE", "PERPLEXICA_OPTIMIZATION_MODE"),
     )
 
     # Research Configuration
     research_fallback_enabled: bool = Field(
-        default=True, description="Enable fallback to Perplexity when Perplexica fails", validation_alias="RESEARCH_FALLBACK_ENABLED"
+        default=True, description="Enable fallback to Perplexity when Vane fails", validation_alias="RESEARCH_FALLBACK_ENABLED"
     )
 
     # API Configuration
@@ -169,34 +207,25 @@ class Settings(BaseSettings):
             raise ValueError(f"LLM provider must be one of {valid_providers}")
         return v.lower()
 
-    @validator("perplexica_focus_mode")
-    def validate_perplexica_focus_mode(cls, v):
-        """Validate Perplexica focus mode."""
-        valid_modes = [
-            "webSearch",
-            "academicSearch",
-            "writingAssistant",
-            "wolframAlphaSearch",
-            "youtubeSearch",
-            "redditSearch",
-        ]
-        if v not in valid_modes:
-            print(f"Warning: Using custom Perplexica focus mode: {v}")
-        return v
+    @validator("vane_sources", pre=True)
+    def validate_vane_sources(cls, v):
+        """Validate Vane sources and map legacy Perplexica focus modes."""
+        return parse_vane_sources(v)
 
-    @validator("perplexica_optimization_mode")
-    def validate_perplexica_optimization_mode(cls, v):
-        """Validate Perplexica optimization mode."""
-        valid_modes = ["speed", "balanced"]
-        if v not in valid_modes:
-            raise ValueError(f"Perplexica optimization mode must be one of {valid_modes}")
+    @validator("vane_optimization_mode")
+    def validate_vane_optimization_mode(cls, v):
+        """Validate Vane optimization mode."""
+        if v not in VALID_VANE_OPTIMIZATION_MODES:
+            raise ValueError(
+                f"Vane optimization mode must be one of {VALID_VANE_OPTIMIZATION_MODES}, got '{v}'"
+            )
         return v
 
     @model_validator(mode="after")
     def resolve_deployment_settings(self) -> 'Settings':
-        """Automatically resolve perplexica and fallback settings based on deployment environment."""
+        """Automatically resolve Vane and fallback settings based on deployment environment."""
         if self.deployment == "hosted":
-            self.perplexica_enabled = True
+            self.vane_enabled = True
             self.research_fallback_enabled = False
         return self
 

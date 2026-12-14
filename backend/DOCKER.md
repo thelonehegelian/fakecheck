@@ -1,6 +1,6 @@
 # Docker Deployment Guide
 
-This guide covers deploying FakeCheck backend with Perplexica using Docker.
+This guide covers deploying FakeCheck backend with Vane (formerly Perplexica) using Docker.
 
 ## Quick Start
 
@@ -42,7 +42,7 @@ ANTHROPIC_MODEL=claude-3-5-haiku-latest
 
 **Research Fallback (Optional)**
 
-If Perplexica fails, the system can fall back to Perplexity Sonar:
+If Vane fails, the system can fall back to Perplexity Sonar:
 ```env
 RESEARCH_FALLBACK_ENABLED=true
 PERPLEXITY_API_KEY=your_perplexity_api_key_here
@@ -69,7 +69,7 @@ Once services are running, verify they're working:
 # Check backend health
 curl http://localhost:8000/v1/health
 
-# Check Perplexica (should show web interface)
+# Check Vane (should show web interface)
 curl http://localhost:3000
 
 # Test fact-checking endpoint
@@ -82,25 +82,26 @@ curl -X POST http://localhost:8000/v1/check-fake \
 
 The Docker setup includes two main services:
 
-### 1. Perplexica (Port 3000)
-- **Image**: `itzcrazykns1337/perplexica:latest`
+### 1. Vane (Port 3000)
+- **Image**: `itzcrazykns1337/vane:latest`
 - **Purpose**: AI-powered research engine with integrated SearxNG
-- **Features**: Web search, academic papers, YouTube, Reddit, Wolfram Alpha
-- **Data**: Persisted in `perplexica-data` and `perplexica-uploads` volumes
+- **Features**: Web, academic and discussion search
+- **Data**: Persisted in the `vane-data` volume (settings are in `config.json`)
+- **Setup**: Add model providers in the setup screen at http://localhost:3000
 
 ### 2. FakeCheck Backend (Port 8000)
 - **Built from**: `backend/Dockerfile`
 - **Purpose**: FastAPI-based fact-checking API
-- **Dependencies**: Connects to Perplexica for research
+- **Dependencies**: Connects to Vane for research
 - **Data**: Persisted in `backend-data` and `backend-logs` volumes
 
 ### Network Configuration
 
 Services communicate via the `fakecheck-network` bridge network:
-- Backend → Perplexica: `http://perplexica:3000` (internal)
+- Backend → Vane: `http://vane:3000` (internal)
 - External access:
   - Backend: `http://localhost:8000`
-  - Perplexica: `http://localhost:3000`
+  - Vane: `http://localhost:3000`
 
 ## Configuration
 
@@ -115,12 +116,12 @@ GROQ_API_KEY=<your-key>        # If using Groq
 ANTHROPIC_API_KEY=<your-key>   # If using Anthropic
 ```
 
-#### Perplexica Configuration
+#### Vane Configuration
 ```env
-PERPLEXICA_ENABLED=true                    # Enable/disable Perplexica
-PERPLEXICA_ENDPOINT=http://perplexica:3000 # Auto-configured in Docker
-PERPLEXICA_FOCUS_MODE=webSearch            # Search mode
-PERPLEXICA_OPTIMIZATION_MODE=balanced      # speed or balanced
+VANE_ENABLED=true                    # Enable/disable Vane
+VANE_ENDPOINT=http://vane:3000 # Auto-configured in Docker
+VANE_SOURCES=web                           # web, academic, discussions
+VANE_OPTIMIZATION_MODE=balanced      # speed, balanced or quality
 ```
 
 #### Research Fallback
@@ -166,9 +167,9 @@ services:
     ports:
       - "8080:8000"  # Expose backend on port 8080
 
-  perplexica:
+  vane:
     ports:
-      - "3001:3000"  # Expose Perplexica on port 3001
+      - "3001:3000"  # Expose Vane on port 3001
 ```
 
 #### Resource Limits
@@ -204,11 +205,11 @@ docker-compose restart backend
 
 # View logs
 docker-compose logs -f backend
-docker-compose logs -f perplexica
+docker-compose logs -f vane
 
 # Execute commands in containers
 docker-compose exec backend bash
-docker-compose exec perplexica sh
+docker-compose exec vane sh
 
 # Rebuild after code changes
 docker-compose up -d --build
@@ -237,21 +238,21 @@ docker-compose logs -f --tail=100
 
 ### Troubleshooting
 
-#### Backend can't connect to Perplexica
+#### Backend can't connect to Vane
 
-Check if Perplexica is healthy:
+Check if Vane is healthy:
 ```bash
-docker-compose ps perplexica
-docker-compose logs perplexica
+docker-compose ps vane
+docker-compose logs vane
 ```
 
 Verify network connectivity:
 ```bash
-docker-compose exec backend ping -c 3 perplexica
-docker-compose exec backend curl http://perplexica:3000
+docker-compose exec backend ping -c 3 vane
+docker-compose exec backend curl http://vane:3000
 ```
 
-#### Perplexica not starting
+#### Vane not starting
 
 Increase startup time in health check:
 ```yaml
@@ -259,14 +260,14 @@ healthcheck:
   start_period: 120s  # Increase from 60s
 ```
 
-Check Perplexica logs:
+Check Vane logs:
 ```bash
-docker-compose logs perplexica | grep -i error
+docker-compose logs vane | grep -i error
 ```
 
 #### Out of Memory
 
-Perplexica with SearxNG needs ~2GB RAM. Increase Docker memory:
+Vane with SearxNG needs ~2GB RAM. Increase Docker memory:
 - Docker Desktop: Settings → Resources → Memory → 6GB+
 - Linux: No limit by default, check `free -h`
 
@@ -292,7 +293,7 @@ Response:
 {
   "status": "healthy",
   "dependencies": {
-    "perplexica": "healthy",
+    "vane": "healthy",
     "perplexity": "healthy",
     "llm_provider": "healthy"
   }
@@ -340,12 +341,11 @@ curl -X POST http://localhost:8000/v1/check-fake/batch \
 
 ### Volumes
 
-Docker Compose creates four persistent volumes:
+Docker Compose creates three persistent volumes:
 
 | Volume | Purpose | Path in Container |
 |--------|---------|-------------------|
-| `perplexica-data` | Perplexica configuration | `/home/perplexica/data` |
-| `perplexica-uploads` | User uploads | `/home/perplexica/uploads` |
+| `vane-data` | Vane settings and uploads | `/home/vane/data` |
 | `backend-data` | Backend data | `/app/data` |
 | `backend-logs` | Application logs | `/app/logs` |
 
@@ -461,17 +461,17 @@ docker-compose exec backend pytest tests/test_integration_live.py -v
 docker-compose exec backend python
 
 # Check environment variables
-docker-compose exec backend env | grep -E "(GROQ|ANTHROPIC|PERPLEXICA)"
+docker-compose exec backend env | grep -E "(GROQ|ANTHROPIC|VANE)"
 
-# Test Perplexica connectivity
-docker-compose exec backend curl http://perplexica:3000/api/providers
+# Test Vane connectivity
+docker-compose exec backend curl http://vane:3000/api/providers
 ```
 
 ## Support
 
 For issues and questions:
 - GitHub Issues: https://github.com/yourorg/fake-check/issues
-- Documentation: See README.md, TESTING.md, PERPLEXICA_INTEGRATION.md
+- Documentation: See README.md, TESTING.md, VANE_INTEGRATION.md
 
 ## License
 

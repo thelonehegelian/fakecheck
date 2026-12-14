@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # FakeCheck Container Startup Script
-# This script helps you quickly set up and start FakeCheck with Perplexica
+# This script helps you quickly set up and start FakeCheck with Vane
 # Supports both Docker and Podman
 
 set -e
@@ -108,7 +108,7 @@ fi
 if [ "$RESEARCH_FALLBACK_ENABLED" = "true" ]; then
     if [ -z "$PERPLEXITY_API_KEY" ] || [ "$PERPLEXITY_API_KEY" = "your_perplexity_api_key_here" ]; then
         echo -e "${YELLOW}⚠ Research fallback is enabled but PERPLEXITY_API_KEY is not configured${NC}"
-        echo "  The system will still work using Perplexica, but won't fall back if it fails"
+        echo "  The system will still work using Vane, but won't fall back if it fails"
     else
         echo -e "${GREEN}✓ Perplexity fallback configured${NC}"
     fi
@@ -185,13 +185,13 @@ check_health() {
     return 1
 }
 
-# Check Perplexica health
-echo -n "Checking Perplexica..."
-if check_health "Perplexica" "http://localhost:3000"; then
-    echo -e "${GREEN}Perplexica is ready at http://localhost:3000${NC}"
+# Check Vane health
+echo -n "Checking Vane..."
+if check_health "Vane" "http://localhost:3000"; then
+    echo -e "${GREEN}Vane is ready at http://localhost:3000${NC}"
 else
-    echo -e "${YELLOW}⚠ Perplexica may not be ready yet${NC}"
-    echo "Check logs with: $COMPOSE_CMD logs perplexica"
+    echo -e "${YELLOW}⚠ Vane may not be ready yet${NC}"
+    echo "Check logs with: $COMPOSE_CMD logs vane"
 fi
 
 # Check Backend health
@@ -228,7 +228,7 @@ echo -e "${GREEN}Quick Reference${NC}"
 echo -e "${GREEN}================================${NC}"
 echo -e "Backend API:    ${YELLOW}http://localhost:8000${NC}"
 echo -e "API Docs:       ${YELLOW}http://localhost:8000/docs${NC}"
-echo -e "Perplexica UI:  ${YELLOW}http://localhost:3000${NC}"
+echo -e "Vane UI:        ${YELLOW}http://localhost:3000${NC}"
 echo -e "Health Check:   ${YELLOW}http://localhost:8000/v1/health${NC}"
 echo ""
 echo -e "${YELLOW}Useful Commands:${NC}"
