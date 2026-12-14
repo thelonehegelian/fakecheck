@@ -5,14 +5,14 @@ A modern, scalable fact-checking service using AI research and analysis. Built w
 ## 🚀 Features
 
 - **AI-Powered Analysis**: Uses Anthropic Claude or Groq for intelligent fact-checking
-- **Web Research**: Leverages Perplexica (open-source) with Perplexity Sonar API fallback for real-time research
-- **Automatic Fallback**: Seamless fallback from Perplexica to Perplexity Sonar if needed
+- **Web Research**: Leverages Vane (open-source, formerly Perplexica) with Perplexity Sonar API fallback for real-time research
+- **Automatic Fallback**: Seamless fallback from Vane to Perplexity Sonar if needed
 - **Async Operations**: Built on FastAPI with async/await for high performance
 - **Structured Output**: Returns detailed analysis with ratings, explanations, and verification steps
 - **Comprehensive Error Handling**: Proper HTTP status codes and error responses
 - **Security**: CORS policies, security headers, and input validation
 - **Monitoring**: Correlation IDs for request tracking and structured logging
-- **Health Checks**: Built-in health monitoring for all services (Perplexica, Sonar, LLM)
+- **Health Checks**: Built-in health monitoring for all services (Vane, Sonar, LLM)
 - **API Versioning**: Proper versioning with backward compatibility
 
 ## 🏗️ Architecture
@@ -25,7 +25,7 @@ src/
 │   └── routes/          # API route handlers
 ├── services/            # Business logic services
 │   ├── fact_checker.py         # Main orchestration service with fallback logic
-│   ├── perplexica_client.py    # Perplexica API client (primary)
+│   ├── vane_client.py    # Vane API client (primary)
 │   ├── sonar_client.py         # Perplexity Sonar API client (fallback)
 │   ├── anthropic_client.py     # Anthropic API client
 │   ├── groq_client.py          # Groq API client
@@ -46,10 +46,10 @@ src/
 
 - Python 3.8.1+
 - [uv](https://docs.astral.sh/uv/) - Modern Python package manager
-- [Perplexica](https://github.com/ItzCrazyKns/Perplexica) running on localhost:3000 (recommended for research)
+- [Vane](https://github.com/ItzCrazyKns/Vane) running on localhost:3000 (recommended for research)
 - API keys for:
   - Anthropic Claude API or Groq API (for LLM analysis)
-  - Perplexity Sonar API (optional, used as fallback if Perplexica unavailable)
+  - Perplexity Sonar API (optional, used as fallback if Vane unavailable)
 
 ### Setup
 
@@ -101,11 +101,11 @@ GROQ_MODEL=llama-3.3-70b-versatile         # Default Groq model
 # ANTHROPIC_MODEL=claude-3-5-haiku-latest    # Default Claude model
 
 # Research Providers
-PERPLEXICA_ENABLED=true                     # Enable Perplexica (default: true)
-PERPLEXICA_ENDPOINT=http://localhost:3000   # Perplexica URL
-PERPLEXICA_FOCUS_MODE=webSearch             # webSearch, academicSearch, etc.
-PERPLEXICA_OPTIMIZATION_MODE=balanced       # speed or balanced
-RESEARCH_FALLBACK_ENABLED=true              # Fallback to Perplexity if Perplexica fails
+VANE_ENABLED=true                     # Enable Vane (default: true)
+VANE_ENDPOINT=http://localhost:3000   # Vane URL
+VANE_SOURCES=web                            # web, academic, discussions
+VANE_OPTIMIZATION_MODE=balanced       # speed, balanced or quality
+RESEARCH_FALLBACK_ENABLED=true              # Fallback to Perplexity if Vane fails
 PERPLEXITY_API_KEY=your_perplexity_api_key  # Only needed if fallback enabled
 PERPLEXITY_MODEL=sonar-pro                  # Default Perplexity model
 

@@ -94,8 +94,8 @@ class PerplexityAPIError(ExternalAPIError):
         super().__init__(message, "perplexity", status_code, details)
 
 
-class PerplexicaConnectionError(ExternalAPIError):
-    """Raised when Perplexica connection fails."""
+class VaneConnectionError(ExternalAPIError):
+    """Raised when Vane connection fails."""
 
     def __init__(
         self,
@@ -103,11 +103,11 @@ class PerplexicaConnectionError(ExternalAPIError):
         status_code: Optional[int] = None,
         details: Optional[Dict[str, Any]] = None,
     ):
-        super().__init__(message, "perplexica", status_code, details)
+        super().__init__(message, "vane", status_code, details)
 
 
-class PerplexicaAPIError(ExternalAPIError):
-    """Raised when Perplexica API calls fail."""
+class VaneAPIError(ExternalAPIError):
+    """Raised when Vane API calls fail."""
 
     def __init__(
         self,
@@ -115,7 +115,7 @@ class PerplexicaAPIError(ExternalAPIError):
         status_code: Optional[int] = None,
         details: Optional[Dict[str, Any]] = None,
     ):
-        super().__init__(message, "perplexica", status_code, details)
+        super().__init__(message, "vane", status_code, details)
 
 
 class RateLimitError(FakeCheckError):

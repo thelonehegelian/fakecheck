@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 FakeCheck is a fake news detection system with three main components:
-1. **FastAPI Backend** (`backend/fakecheck-v2/`) - AI-powered fact-checking API using Claude and Perplexica (with Perplexity Sonar fallback)
+1. **FastAPI Backend** (`backend/fakecheck-v2/`) - AI-powered fact-checking API using Claude and Vane (with Perplexity Sonar fallback)
 2. **Browser Extension** (`extension/`) - Chrome extension for real-time text analysis on web pages
 3. **Twitter Bot** (`backend/fakecheck-v2/twitter-bot.py`) - Automated fact-checking via Twitter mentions
 
@@ -84,7 +84,7 @@ backend/fakecheck-v2/
 │   ├── services/
 │   │   ├── fact_checker.py         # Main orchestration service
 │   │   ├── anthropic_client.py     # Claude API client (structured output)
-│   │   ├── perplexica_client.py    # Perplexica API client (open-source research)
+│   │   ├── vane_client.py    # Vane API client (open-source research)
 │   │   ├── sonar_client.py         # Perplexity Sonar API client (fallback)
 │   │   ├── claim_extraction.py     # Claim identification service
 │   │   └── source_credibility.py   # Source analysis service
@@ -122,7 +122,7 @@ backend/fakecheck-v2/
    - Output: Claims with types (factual, opinion, statistical), confidence scores
 
 5. **GET /health** - Service health check
-   - Returns: Service status, dependency health (Perplexica, Perplexity Sonar, Anthropic/Groq)
+   - Returns: Service status, dependency health (Vane, Perplexity Sonar, Anthropic/Groq)
    - Status codes: 200 (healthy), 503 (unhealthy)
 
 6. **GET /info** - API information
@@ -134,7 +134,7 @@ The main `/check-fake` endpoint follows this flow:
 
 ```
 1. Input Validation (FactCheckRequest)
-2. Research Phase (Perplexica, with Perplexity Sonar fallback) - Web search for fact-checking
+2. Research Phase (Vane, with Perplexity Sonar fallback) - Web search for fact-checking
 3. Claim Extraction (ClaimExtractionService) - Identify verifiable claims
 4. AI Analysis (Anthropic Claude or Groq) - Analyze with structured output schema
 5. Response Enhancement - Add metadata, processing time
@@ -142,8 +142,8 @@ The main `/check-fake` endpoint follows this flow:
 ```
 
 **Research Provider Priority:**
-- Primary: Perplexica (open-source, self-hosted at localhost:3000)
-- Fallback: Perplexity Sonar (if Perplexica fails or is unavailable)
+- Primary: Vane (open-source, self-hosted at localhost:3000)
+- Fallback: Perplexity Sonar (if Vane fails or is unavailable)
 - Configuration: Can be disabled/enabled via environment variables
 
 ### Middleware Chain
@@ -159,9 +159,9 @@ Requests pass through three middleware layers:
 Custom exception hierarchy in `src/core/exceptions.py`:
 - `FakeCheckError` (base)
   - `ValidationError`
-  - `ExternalAPIError` (Anthropic/Perplexity/Perplexica failures)
-    - `PerplexicaConnectionError`
-    - `PerplexicaAPIError`
+  - `ExternalAPIError` (Anthropic/Perplexity/Vane failures)
+    - `VaneConnectionError`
+    - `VaneAPIError`
     - `PerplexityAPIError`
     - `AnthropicAPIError`
   - `ProcessingError`
@@ -196,12 +196,12 @@ PERPLEXITY_MODEL=sonar-pro               # Default
 LLM_PROVIDER=groq                        # groq or anthropic (default: groq)
 GROQ_MODEL=llama-3.3-70b-versatile       # Default Groq model
 
-# Perplexica Configuration (Open-Source Research Provider)
-PERPLEXICA_ENABLED=true                          # Enable Perplexica (default: true)
-PERPLEXICA_ENDPOINT=http://localhost:3000        # Perplexica API URL (default: localhost:3000)
-PERPLEXICA_FOCUS_MODE=webSearch                  # webSearch, academicSearch, writingAssistant, wolframAlphaSearch, youtubeSearch, redditSearch (default: webSearch)
-PERPLEXICA_OPTIMIZATION_MODE=balanced            # speed or balanced (default: balanced)
-RESEARCH_FALLBACK_ENABLED=true                   # Enable fallback to Perplexity Sonar when Perplexica fails (default: true)
+# Vane Configuration (Open-Source Research Provider)
+VANE_ENABLED=true                          # Enable Vane (default: true)
+VANE_ENDPOINT=http://localhost:3000        # Vane API URL (default: localhost:3000)
+VANE_SOURCES=web                                 # Comma-separated: web, academic, discussions (default: web)
+VANE_OPTIMIZATION_MODE=balanced            # speed, balanced or quality (default: balanced)
+RESEARCH_FALLBACK_ENABLED=true                   # Enable fallback to Perplexity Sonar when Vane fails (default: true)
 
 # API Configuration
 MAX_TOKENS=4000                          # Default
@@ -233,12 +233,14 @@ Configuration is managed via `src/core/config.py` using Pydantic Settings with a
   - Confidence scores
 - Async client with retry logic and error handling
 
-### Perplexica Integration (Primary Research Provider)
+### Vane Integration (Primary Research Provider, formerly Perplexica)
+
+- Old `PERPLEXICA_*` env vars are still read as fallbacks for the `VANE_*` ones
 
 - **Open-source AI-powered search engine** running on localhost:3000
 - Combines multiple search engines with AI for comprehensive research
 - **No API key required** (self-hosted)
-- Supports multiple focus modes (web, academic, YouTube, Reddit, etc.)
+- Supports multiple sources (web, academic, discussions)
 - Automatically discovers and uses available AI providers (Groq, OpenAI, etc.)
 - **Smart model selection**: Prefers general-purpose models (llama-3.3-70b-versatile, llama-3.1-8b-instant) over specialized ones
 - **Automatic fallback**: Falls back to Perplexity Sonar if unavailable
@@ -253,8 +255,8 @@ Configuration is managed via `src/core/config.py` using Pydantic Settings with a
 - Health check monitoring integrated into `/v1/health` endpoint
 
 **Fallback Behavior:**
-1. Try Perplexica first (if `PERPLEXICA_ENABLED=true`)
-2. If Perplexica fails (connection error, timeout, API error), fall back to Perplexity Sonar (if `RESEARCH_FALLBACK_ENABLED=true`)
+1. Try Vane first (if `VANE_ENABLED=true`)
+2. If Vane fails (connection error, timeout, API error), fall back to Perplexity Sonar (if `RESEARCH_FALLBACK_ENABLED=true`)
 3. If both fail, continue fact-checking with limited research context
 
 ### Perplexity Sonar Integration (Fallback Research Provider)
@@ -263,7 +265,7 @@ Configuration is managed via `src/core/config.py` using Pydantic Settings with a
 - Provides citations and reliable sources
 - Uses `sonar-pro` model by default
 - Research context fed into Claude/Groq for enhanced analysis
-- Serves as automatic fallback when Perplexica is unavailable
+- Serves as automatic fallback when Vane is unavailable
 
 ### Browser Extension
 
@@ -369,7 +371,7 @@ All requests/responses use Pydantic V2 models for validation:
 
 Business logic is isolated in services (`src/services/`):
 - `FactCheckService` - Main orchestrator with fallback logic
-- `PerplexicaClient` - Perplexica API wrapper (primary research)
+- `VaneClient` - Vane API wrapper (primary research)
 - `SonarClient` - Perplexity API wrapper (fallback research)
 - `AnthropicClient` / `GroqClient` - LLM API wrappers
 - `ClaimExtractionService` - Claim identification

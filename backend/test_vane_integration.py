@@ -1,38 +1,37 @@
 """
-Quick test script for Perplexica integration.
+Quick test script for Vane integration.
 """
 
 import asyncio
 import sys
-import os
+from pathlib import Path
 
-# Add backend to path
-sys.path.insert(0, "/Users/leviathan/_CS/_projects/fake-check/backend")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.core.config import Settings
-from src.services.perplexica_client import PerplexicaClient
+from src.services.vane_client import VaneClient
 
 
-async def test_perplexica():
-    """Test Perplexica client health check and basic research."""
-    print("=== Perplexica Integration Test ===\n")
+async def test_vane():
+    """Test Vane client health check and basic research."""
+    print("=== Vane Integration Test ===\n")
 
-    # Create settings with Perplexica enabled
+    # Create settings with Vane enabled
     settings = Settings(
-        perplexica_enabled=True,
-        perplexica_endpoint="http://localhost:3000",
-        perplexica_focus_mode="webSearch",
-        perplexica_optimization_mode="balanced",
-        perplexity_api_key="dummy",  # Not used if Perplexica works
+        vane_enabled=True,
+        vane_endpoint="http://localhost:3000",
+        vane_sources=["web"],
+        vane_optimization_mode="balanced",
+        perplexity_api_key="dummy",  # Not used if Vane works
         research_fallback_enabled=False,  # Disable fallback for this test
     )
 
-    print(f"Perplexica endpoint: {settings.perplexica_endpoint}")
-    print(f"Focus mode: {settings.perplexica_focus_mode}")
-    print(f"Optimization mode: {settings.perplexica_optimization_mode}\n")
+    print(f"Vane endpoint: {settings.vane_endpoint}")
+    print(f"Sources: {settings.vane_sources}")
+    print(f"Optimization mode: {settings.vane_optimization_mode}\n")
 
     # Create client
-    client = PerplexicaClient(settings)
+    client = VaneClient(settings)
 
     # Test 1: Health check
     print("Test 1: Health Check")
@@ -83,4 +82,4 @@ async def test_perplexica():
 
 
 if __name__ == "__main__":
-    asyncio.run(test_perplexica())
+    asyncio.run(test_vane())

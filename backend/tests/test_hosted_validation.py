@@ -8,32 +8,32 @@ from src.core.config import get_settings, Settings
 from main import create_app
 
 def test_pydantic_simplification_resolves_automatically():
-    """Test that setting DEPLOYMENT=hosted automatically configures perplexica and fallback correctly at the Pydantic level."""
-    # When DEPLOYMENT is hosted, perplexica should be True and fallback should be False
+    """Test that setting DEPLOYMENT=hosted automatically configures vane and fallback correctly at the Pydantic level."""
+    # When DEPLOYMENT is hosted, vane should be True and fallback should be False
     settings = Settings(deployment="hosted")
-    assert settings.perplexica_enabled is True
+    assert settings.vane_enabled is True
     assert settings.research_fallback_enabled is False
 
     # When DEPLOYMENT is not hosted or not set, they should preserve their standard defaults
     settings_default = Settings(deployment="local")
-    assert settings_default.perplexica_enabled is True
+    assert settings_default.vane_enabled is True
     assert settings_default.research_fallback_enabled is True
 
 
 @pytest.mark.asyncio
 async def test_hosted_deployment_success():
-    """Test that the application starts successfully when DEPLOYMENT=hosted, perplexica is enabled, and fallback is disabled."""
+    """Test that the application starts successfully when DEPLOYMENT=hosted, vane is enabled, and fallback is disabled."""
     settings = get_settings()
     
     # Save original settings
     orig_deployment = settings.deployment
-    orig_perplexica = settings.perplexica_enabled
+    orig_vane = settings.vane_enabled
     orig_fallback = settings.research_fallback_enabled
     
     try:
         # Configure settings for a valid hosted environment
         settings.deployment = "hosted"
-        settings.perplexica_enabled = True
+        settings.vane_enabled = True
         settings.research_fallback_enabled = False
         
         # Re-create app to use our updated settings
@@ -46,24 +46,24 @@ async def test_hosted_deployment_success():
     finally:
         # Restore original settings
         settings.deployment = orig_deployment
-        settings.perplexica_enabled = orig_perplexica
+        settings.vane_enabled = orig_vane
         settings.research_fallback_enabled = orig_fallback
 
 
 @pytest.mark.asyncio
-async def test_hosted_deployment_fails_when_perplexica_disabled():
-    """Test that the application crashes on startup if DEPLOYMENT=hosted but perplexica is disabled."""
+async def test_hosted_deployment_fails_when_vane_disabled():
+    """Test that the application crashes on startup if DEPLOYMENT=hosted but vane is disabled."""
     settings = get_settings()
     
     # Save original settings
     orig_deployment = settings.deployment
-    orig_perplexica = settings.perplexica_enabled
+    orig_vane = settings.vane_enabled
     orig_fallback = settings.research_fallback_enabled
     
     try:
         # Configure settings incorrectly for hosted environment
         settings.deployment = "hosted"
-        settings.perplexica_enabled = False
+        settings.vane_enabled = False
         settings.research_fallback_enabled = False
         
         app = create_app()
@@ -78,7 +78,7 @@ async def test_hosted_deployment_fails_when_perplexica_disabled():
     finally:
         # Restore original settings
         settings.deployment = orig_deployment
-        settings.perplexica_enabled = orig_perplexica
+        settings.vane_enabled = orig_vane
         settings.research_fallback_enabled = orig_fallback
 
 
@@ -89,13 +89,13 @@ async def test_hosted_deployment_fails_when_fallback_enabled():
     
     # Save original settings
     orig_deployment = settings.deployment
-    orig_perplexica = settings.perplexica_enabled
+    orig_vane = settings.vane_enabled
     orig_fallback = settings.research_fallback_enabled
     
     try:
         # Configure settings incorrectly for hosted environment
         settings.deployment = "hosted"
-        settings.perplexica_enabled = True
+        settings.vane_enabled = True
         settings.research_fallback_enabled = True
         
         app = create_app()
@@ -110,7 +110,7 @@ async def test_hosted_deployment_fails_when_fallback_enabled():
     finally:
         # Restore original settings
         settings.deployment = orig_deployment
-        settings.perplexica_enabled = orig_perplexica
+        settings.vane_enabled = orig_vane
         settings.research_fallback_enabled = orig_fallback
 
 
@@ -123,13 +123,13 @@ async def test_chrome_extension_attestation_middleware_enforced():
 
     # Save original settings
     orig_deployment = settings.deployment
-    orig_perplexica = settings.perplexica_enabled
+    orig_vane = settings.vane_enabled
     orig_fallback = settings.research_fallback_enabled
 
     try:
         # Mock deployment as hosted
         settings.deployment = "hosted"
-        settings.perplexica_enabled = True
+        settings.vane_enabled = True
         settings.research_fallback_enabled = False
 
         app = create_app()
@@ -173,5 +173,5 @@ async def test_chrome_extension_attestation_middleware_enforced():
     finally:
         # Restore original settings
         settings.deployment = orig_deployment
-        settings.perplexica_enabled = orig_perplexica
+        settings.vane_enabled = orig_vane
         settings.research_fallback_enabled = orig_fallback
